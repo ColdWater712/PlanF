@@ -122,6 +122,8 @@ export interface WeeklyPlanItem {
 
 export interface AutoBudgetReport {
   horizon_days: number;
+  horizon_start?: string;
+  horizon_end?: string;
   generated_at: string;
   status: "healthy" | "tight" | "deficit";
   summary: {

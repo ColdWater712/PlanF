@@ -614,7 +614,10 @@ export default function AutoBudgetPage() {
             <div className="pf-card overflow-hidden">
               <div className="p-4 sm:p-6 border-b border-border-subtle">
                 <h2 className="font-display text-base font-bold">
-                  Linimasa Arus Kas &amp; Deadline ({horizon} Hari)
+                  Linimasa Arus Kas &amp; Deadline{" "}
+                  {report.horizon_start && report.horizon_end
+                    ? `(${formatShortDateID(report.horizon_start)} – ${formatDateID(report.horizon_end)})`
+                    : `(${horizon} Hari)`}
                 </h2>
                 <p className="text-xs text-ink-muted mt-0.5">
                   Urutan tanggal pemasukan yang masuk dan kewajiban yang harus dibayar beserta proyeksi saldo

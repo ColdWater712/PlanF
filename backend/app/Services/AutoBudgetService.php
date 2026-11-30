@@ -14,7 +14,13 @@ class AutoBudgetService
     public function calculate(User $user, int $horizonDays = 30, ?array $simulatedPurchase = null, ?string $asOfDate = null): array
     {
         $today = $asOfDate ? Carbon::parse($asOfDate)->startOfDay() : Carbon::today();
-        $horizonEnd = $today->copy()->addDays($horizonDays);
+        $horizonEnd = match ($horizonDays) {
+            30 => $today->copy()->addMonthNoOverflow(),
+            60 => $today->copy()->addMonthsNoOverflow(2),
+            90 => $today->copy()->addMonthsNoOverflow(3),
+            default => $today->copy()->addDays($horizonDays),
+        };
+        $actualHorizonDays = max(1, (int) $today->diffInDays($horizonEnd));
 
         $liquidBalance = (float) $user->accounts()
             ->where('is_active', true)
@@ -56,18 +62,59 @@ class AutoBudgetService
             $upcomingLiabilitiesTotal += $remaining;
 
             $effectiveDate = $isOverdue ? $today->copy() : $dueDate->copy();
-            $events[] = [
-                'date' => $effectiveDate->toDateString(),
-                'original_date' => $dueDate->toDateString(),
-                'type' => 'liability',
-                'id' => $liability->id,
-                'name' => $liability->name,
-                'category' => $liability->category,
-                'priority' => $liability->priority,
-                'amount' => -$remaining,
-                'is_overdue' => $isOverdue,
-                'days_from_today' => max(0, (int) $today->diffInDays($effectiveDate, false)),
-            ];
+            if ($effectiveDate->lte($horizonEnd)) {
+                $events[] = [
+                    'date' => $effectiveDate->toDateString(),
+                    'original_date' => $dueDate->toDateString(),
+                    'type' => 'liability',
+                    'id' => $liability->id,
+                    'name' => $liability->name,
+                    'category' => $liability->category,
+                    'priority' => $liability->priority,
+                    'amount' => -$remaining,
+                    'is_overdue' => $isOverdue,
+                    'days_from_today' => max(0, (int) $today->diffInDays($effectiveDate, false)),
+                ];
+            }
+
+            // Project future recurring cycles inside the selected horizon
+            if ($liability->is_recurring && in_array($liability->recurrence_interval, ['monthly', 'yearly'], true)) {
+                $cycle = (int) ($liability->recurrence_current ?? 1);
+                $maxCycle = $liability->recurrence_total ? (int) $liability->recurrence_total : null;
+                $cursor = $dueDate->copy();
+                $guard = 0;
+
+                while ($guard < 12) {
+                    $cycle++;
+                    if ($maxCycle !== null && $cycle > $maxCycle) {
+                        break;
+                    }
+                    $cursor = $liability->recurrence_interval === 'yearly'
+                        ? $cursor->copy()->addYear()
+                        : $cursor->copy()->addMonthNoOverflow();
+
+                    if ($cursor->gt($horizonEnd)) {
+                        break;
+                    }
+                    if ($cursor->gte($today)) {
+                        $cycleAmount = (float) $liability->total_amount;
+                        $upcomingLiabilitiesTotal += $cycleAmount;
+                        $events[] = [
+                            'date' => $cursor->toDateString(),
+                            'original_date' => $cursor->toDateString(),
+                            'type' => 'liability',
+                            'id' => $liability->id,
+                            'name' => $maxCycle ? "{$liability->name} ({$cycle}/{$maxCycle})" : $liability->name,
+                            'category' => $liability->category,
+                            'priority' => $liability->priority,
+                            'amount' => -$cycleAmount,
+                            'is_overdue' => false,
+                            'days_from_today' => max(0, (int) $today->diffInDays($cursor, false)),
+                        ];
+                    }
+                    $guard++;
+                }
+            }
         }
 
         // Optional simulated "what-if" purchase
@@ -209,7 +256,7 @@ class AutoBudgetService
         $savingsReserve = round($expectedIncomeTotal * ($savingsTargetPct / 100), 2);
         $endBalance = round($runningBalance, 2);
         $horizonDisposable = max(0.0, $endBalance - $safetyBuffer - $savingsReserve);
-        $horizonDaily = $horizonDisposable / max(1, $horizonDays);
+        $horizonDaily = $horizonDisposable / $actualHorizonDays;
 
         // Final safe daily spend is the MINIMUM of the tightest deadline bottleneck and the full-horizon daily allowance
         // so you never run short before a bill AND never overspend your monthly savings target!
@@ -268,11 +315,13 @@ class AutoBudgetService
             $liabilities,
             $schedules,
             $today,
-            $horizonDays
+            $actualHorizonDays
         );
 
         return [
-            'horizon_days' => $horizonDays,
+            'horizon_days' => $actualHorizonDays,
+            'horizon_start' => $today->toDateString(),
+            'horizon_end' => $horizonEnd->toDateString(),
             'generated_at' => now()->toIso8601String(),
             'status' => $status,
             'summary' => [
