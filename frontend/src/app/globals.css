@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  --pf-primary: #9fe870;
+  --pf-primary-hover: light-dark(#8be055, #b5f08e);
+  --pf-on-primary: #0e0f0c;
+  --pf-primary-subtle: light-dark(#e2f6d5, #1c2d14);
+
+  --pf-canvas: light-dark(#f6f8f5, #0d100c);
+  --pf-surface: light-dark(#ffffff, #151a14);
+  --pf-surface-subtle: light-dark(#eef1ec, #1e251c);
+  --pf-border: light-dark(#dde2da, #283126);
+
+  --pf-ink: light-dark(#0e0f0c, #f0f4ee);
+  --pf-ink-secondary: light-dark(#454745, #a4afa0);
+  --pf-ink-muted: light-dark(#747872, #758072);
+  --pf-ink-deep: light-dark(#163300, #c5edab);
+
+  --pf-positive: light-dark(#1b8a3b, #4ade80);
+  --pf-positive-bg: light-dark(#e6f7ec, #122b1b);
+  --pf-warning: light-dark(#b86700, #fbbf24);
+  --pf-warning-bg: light-dark(#fef5dc, #2e240e);
+  --pf-negative: light-dark(#c8282f, #f87171);
+  --pf-negative-bg: light-dark(#fdeaea, #311415);
+}
+
+@theme inline {
+  --color-canvas: var(--pf-canvas);
+  --color-surface: var(--pf-surface);
+  --color-surface-subtle: var(--pf-surface-subtle);
+  --color-border-subtle: var(--pf-border);
+  --color-ink: var(--pf-ink);
+  --color-ink-secondary: var(--pf-ink-secondary);
+  --color-ink-muted: var(--pf-ink-muted);
+  --color-ink-deep: var(--pf-ink-deep);
+  --color-primary: var(--pf-primary);
+  --color-primary-hover: var(--pf-primary-hover);
+  --color-on-primary: var(--pf-on-primary);
+  --color-primary-subtle: var(--pf-primary-subtle);
+  --color-positive: var(--pf-positive);
+  --color-positive-bg: var(--pf-positive-bg);
+  --color-warning: var(--pf-warning);
+  --color-warning-bg: var(--pf-warning-bg);
+  --color-negative: var(--pf-negative);
+  --color-negative-bg: var(--pf-negative-bg);
+
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
+}
+
+body {
+  background-color: var(--pf-canvas);
+  color: var(--pf-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Theme toggle icon visibility driven by CSS without JS class flicker */
+.theme-icon-light {
+  display: none;
+}
+.theme-icon-dark {
+  display: inline-flex;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-icon-light {
+    display: inline-flex;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-icon-dark {
+    display: none;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-light {
+  display: inline-flex;
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-dark {
+  display: none;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-icon-light {
+  display: none;
+}
+:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-icon-dark {
+  display: inline-flex;
+}
+
+/* Quiet micro-interactions */
+.pf-card {
+  background-color: var(--pf-surface);
+  border: 1px solid var(--pf-border);
+  border-radius: 16px;
+}
+
+.pf-btn-primary {
+  background-color: var(--pf-primary);
+  color: var(--pf-on-primary);
+  font-weight: 600;
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+
+.pf-btn-primary:hover {
+  background-color: var(--pf-primary-hover);
+}
+
+.pf-btn-primary:active {
+  transform: scale(0.985);
+}
+
+.pf-input {
+  background-color: var(--pf-surface);
+  border: 1px solid var(--pf-border);
+  color: var(--pf-ink);
+  border-radius: 12px;
+  transition: border-color 150ms ease;
+}
+
+.pf-input:focus {
+  outline: none;
+  border-color: var(--pf-ink-deep);
+}

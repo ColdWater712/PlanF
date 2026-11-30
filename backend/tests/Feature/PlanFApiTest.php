@@ -1,0 +1,108 @@
+<?php
+
+namespace Tests\Feature;
+
+use Carbon\Carbon;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class PlanFApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_demo_login_and_dashboard_and_auto_budget_work(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $login = $this->postJson('/api/auth/demo');
+        $login->assertOk()->assertJsonStructure(['user', 'token']);
+        $token = $login->json('token');
+
+        $headers = ['Authorization' => 'Bearer ' . $token];
+
+        // Dashboard
+        $dash = $this->withHeaders($headers)->getJson('/api/dashboard');
+        $dash->assertOk()->assertJsonStructure([
+            'monthly_summary' => ['income', 'expense', 'net_cashflow'],
+            'auto_budget' => [
+                'status',
+                'summary' => [
+                    'current_liquid_balance',
+                    'safe_to_spend_daily',
+                    'safe_to_spend_weekly',
+                    'safe_to_spend_total',
+                ],
+                'timeline',
+            ],
+            'trend',
+            'upcoming_liabilities',
+            'recent_transactions',
+        ]);
+
+        // Auto-budget what-if simulation
+        $simSmall = $this->withHeaders($headers)->postJson('/api/auto-budget/simulate', [
+            'name' => 'Kopi & Buku',
+            'amount' => 100000,
+            'date' => Carbon::today()->toDateString(),
+            'horizon_days' => 30,
+        ]);
+        $simSmall->assertOk()->assertJsonPath('can_afford_on_time', true);
+
+        $simHuge = $this->withHeaders($headers)->postJson('/api/auto-budget/simulate', [
+            'name' => 'Beli Motor Cash',
+            'amount' => 50000000,
+            'date' => Carbon::today()->toDateString(),
+            'horizon_days' => 30,
+        ]);
+        $simHuge->assertOk()->assertJsonPath('can_afford_on_time', false);
+        $this->assertGreaterThan(0, $simHuge->json('deficit_amount'));
+    }
+
+    public function test_register_transaction_and_liability_payment_flow(): void
+    {
+        $reg = $this->postJson('/api/auth/register', [
+            'name' => 'Test User',
+            'email' => 'test@planf.id',
+            'password' => 'secret1234',
+            'password_confirmation' => 'secret1234',
+        ]);
+        $reg->assertCreated();
+        $headers = ['Authorization' => 'Bearer ' . $reg->json('token')];
+
+        $accounts = $this->withHeaders($headers)->getJson('/api/accounts')->assertOk()->json('data');
+        $accountId = $accounts[0]['id'];
+
+        // Record income
+        $this->withHeaders($headers)->postJson('/api/transactions', [
+            'account_id' => $accountId,
+            'type' => 'income',
+            'amount' => 5000000,
+            'transaction_date' => Carbon::today()->toDateString(),
+            'description' => 'Gaji Awal',
+        ])->assertCreated();
+
+        // Create recurring liability
+        $lib = $this->withHeaders($headers)->postJson('/api/liabilities', [
+            'name' => 'Sewa Kos',
+            'category' => 'bill',
+            'total_amount' => 1500000,
+            'due_date' => Carbon::today()->addDays(5)->toDateString(),
+            'priority' => 'critical',
+            'is_recurring' => true,
+            'recurrence_interval' => 'monthly',
+        ])->assertCreated()->json('data');
+
+        // Pay in full -> should mark paid, deduct account balance, and schedule next month
+        $pay = $this->withHeaders($headers)->postJson("/api/liabilities/{$lib['id']}/pay", [
+            'amount' => 1500000,
+            'account_id' => $accountId,
+        ])->assertOk();
+
+        $pay->assertJsonPath('liability.status', 'paid');
+        $this->assertNotNull($pay->json('next_recurring_liability'));
+
+        $updatedAccounts = $this->withHeaders($headers)->getJson('/api/accounts')->json('data');
+        $this->assertEquals(3500000, $updatedAccounts[0]['balance']);
+    }
+}
