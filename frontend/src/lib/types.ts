@@ -54,6 +54,8 @@ export interface Liability {
   priority: "critical" | "high" | "medium" | "low";
   is_recurring: boolean;
   recurrence_interval: "none" | "monthly" | "yearly";
+  recurrence_total: number | null;
+  recurrence_current: number;
   notes: string | null;
 }
 

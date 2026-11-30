@@ -46,6 +46,7 @@ export default function LiabilitiesPage() {
   const [priority, setPriority] = useState<Liability["priority"]>("high");
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurrenceInterval, setRecurrenceInterval] = useState<"none" | "monthly" | "yearly">("monthly");
+  const [recurrenceTotal, setRecurrenceTotal] = useState("");
   const [notes, setNotes] = useState("");
   const [formErr, setFormErr] = useState<string | null>(null);
 
@@ -99,11 +100,13 @@ export default function LiabilitiesPage() {
           priority,
           is_recurring: isRecurring,
           recurrence_interval: isRecurring ? recurrenceInterval : "none",
+          recurrence_total: isRecurring && recurrenceTotal ? Number(recurrenceTotal) : null,
           notes: notes || null,
         }),
       });
       setName("");
       setTotalAmount("");
+      setRecurrenceTotal("");
       setNotes("");
       setShowAdd(false);
       await loadData();
@@ -261,11 +264,14 @@ export default function LiabilitiesPage() {
                         </h3>
                         {item.is_recurring && (
                           <span
-                            className="inline-flex items-center gap-1 rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-ink-secondary"
+                            className="inline-flex items-center gap-1 rounded-full bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-ink-secondary tabular-nums"
                             title="Berulang otomatis"
                           >
                             <Repeat className="h-3 w-3" />
                             {item.recurrence_interval === "yearly" ? "Tahunan" : "Bulanan"}
+                            {item.recurrence_total
+                              ? ` (${item.recurrence_current ?? 1}/${item.recurrence_total})`
+                              : ""}
                           </span>
                         )}
                       </div>
@@ -446,27 +452,88 @@ export default function LiabilitiesPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-xl bg-surface-subtle px-3.5 py-2.5">
-                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={isRecurring}
-                    onChange={(e) => setIsRecurring(e.target.checked)}
-                    className="h-4 w-4 rounded"
-                  />
-                  <span>Kewajiban berulang otomatis</span>
-                </label>
+              <div className="rounded-xl bg-surface-subtle px-3.5 py-3 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isRecurring}
+                      onChange={(e) => setIsRecurring(e.target.checked)}
+                      className="h-4 w-4 rounded"
+                    />
+                    <span>Kewajiban berulang otomatis</span>
+                  </label>
+                  {isRecurring && (
+                    <select
+                      value={recurrenceInterval}
+                      onChange={(e) =>
+                        setRecurrenceInterval(e.target.value as "monthly" | "yearly")
+                      }
+                      className="pf-input h-9 px-2.5 text-xs"
+                    >
+                      <option value="monthly">Bulanan</option>
+                      <option value="yearly">Tahunan</option>
+                    </select>
+                  )}
+                </div>
+
                 {isRecurring && (
-                  <select
-                    value={recurrenceInterval}
-                    onChange={(e) =>
-                      setRecurrenceInterval(e.target.value as "monthly" | "yearly")
-                    }
-                    className="pf-input h-8 px-2 text-xs"
-                  >
-                    <option value="monthly">Bulanan</option>
-                    <option value="yearly">Tahunan</option>
-                  </select>
+                  <div className="pt-2.5 border-t border-border-subtle space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="recurrence-total"
+                        className="text-xs font-medium text-ink-secondary"
+                      >
+                        Ulangi selama ({recurrenceInterval === "yearly" ? "tahun" : "bulan"})
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          id="recurrence-total"
+                          type="number"
+                          min={1}
+                          max={360}
+                          placeholder="∞"
+                          value={recurrenceTotal}
+                          onChange={(e) => setRecurrenceTotal(e.target.value)}
+                          className="pf-input h-9 w-20 px-2.5 text-xs text-center tabular-nums"
+                        />
+                        <span className="text-xs text-ink-muted">
+                          {recurrenceInterval === "yearly" ? "tahun" : "bulan"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(recurrenceInterval === "yearly"
+                        ? [
+                            { val: "", label: "Terus-menerus" },
+                            { val: "2", label: "2 thn" },
+                            { val: "3", label: "3 thn" },
+                            { val: "5", label: "5 thn" },
+                          ]
+                        : [
+                            { val: "", label: "Terus-menerus" },
+                            { val: "3", label: "3 bln" },
+                            { val: "6", label: "6 bln" },
+                            { val: "12", label: "12 bln" },
+                            { val: "24", label: "24 bln" },
+                          ]
+                      ).map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setRecurrenceTotal(preset.val)}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                            recurrenceTotal === preset.val
+                              ? "bg-ink text-canvas"
+                              : "bg-surface border border-border-subtle text-ink-secondary hover:text-ink"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
 

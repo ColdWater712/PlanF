@@ -23,6 +23,8 @@ class Liability extends Model
         'priority',
         'is_recurring',
         'recurrence_interval',
+        'recurrence_total',
+        'recurrence_current',
         'notes',
     ];
 
@@ -35,6 +37,8 @@ class Liability extends Model
             'paid_amount' => 'float',
             'due_date' => 'date:Y-m-d',
             'is_recurring' => 'boolean',
+            'recurrence_total' => 'integer',
+            'recurrence_current' => 'integer',
         ];
     }
 

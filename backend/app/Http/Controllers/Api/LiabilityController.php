@@ -64,8 +64,11 @@ class LiabilityController extends Controller
             'priority' => ['required', 'in:critical,high,medium,low'],
             'is_recurring' => ['boolean'],
             'recurrence_interval' => ['nullable', 'in:none,monthly,yearly'],
+            'recurrence_total' => ['nullable', 'integer', 'min:1', 'max:360'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
+
+        $isRecurring = (bool) ($validated['is_recurring'] ?? false);
 
         $liability = new Liability([
             'user_id' => $request->user()->id,
@@ -75,8 +78,10 @@ class LiabilityController extends Controller
             'paid_amount' => min((float) $validated['total_amount'], (float) ($validated['paid_amount'] ?? 0)),
             'due_date' => $validated['due_date'],
             'priority' => $validated['priority'],
-            'is_recurring' => (bool) ($validated['is_recurring'] ?? false),
-            'recurrence_interval' => $validated['recurrence_interval'] ?? 'none',
+            'is_recurring' => $isRecurring,
+            'recurrence_interval' => $isRecurring ? ($validated['recurrence_interval'] ?? 'monthly') : 'none',
+            'recurrence_total' => $isRecurring && ! empty($validated['recurrence_total']) ? (int) $validated['recurrence_total'] : null,
+            'recurrence_current' => 1,
             'notes' => $validated['notes'] ?? null,
         ]);
         $liability->syncStatus();
@@ -150,9 +155,12 @@ class LiabilityController extends Controller
             $liability->syncStatus();
             $liability->save();
 
-            // If recurring and now fully paid, automatically schedule next period's liability
+            // If recurring and now fully paid, automatically schedule next period's liability (respecting recurrence_total)
             $nextLiability = null;
-            if ($liability->status === 'paid' && $liability->is_recurring && $liability->recurrence_interval !== 'none') {
+            $currentCycle = (int) ($liability->recurrence_current ?? 1);
+            $hasNextCycle = $liability->recurrence_total === null || $currentCycle < (int) $liability->recurrence_total;
+
+            if ($liability->status === 'paid' && $liability->is_recurring && $liability->recurrence_interval !== 'none' && $hasNextCycle) {
                 $nextDue = Carbon::parse($liability->due_date);
                 $nextDue = $liability->recurrence_interval === 'yearly'
                     ? $nextDue->addYear()
@@ -169,6 +177,8 @@ class LiabilityController extends Controller
                     'priority' => $liability->priority,
                     'is_recurring' => true,
                     'recurrence_interval' => $liability->recurrence_interval,
+                    'recurrence_total' => $liability->recurrence_total,
+                    'recurrence_current' => $currentCycle + 1,
                     'notes' => $liability->notes,
                 ]);
             }

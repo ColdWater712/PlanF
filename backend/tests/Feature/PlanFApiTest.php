@@ -82,7 +82,7 @@ class PlanFApiTest extends TestCase
             'description' => 'Gaji Awal',
         ])->assertCreated();
 
-        // Create recurring liability
+        // Create recurring liability with 2-month limit
         $lib = $this->withHeaders($headers)->postJson('/api/liabilities', [
             'name' => 'Sewa Kos',
             'category' => 'bill',
@@ -91,18 +91,30 @@ class PlanFApiTest extends TestCase
             'priority' => 'critical',
             'is_recurring' => true,
             'recurrence_interval' => 'monthly',
+            'recurrence_total' => 2,
         ])->assertCreated()->json('data');
 
-        // Pay in full -> should mark paid, deduct account balance, and schedule next month
+        // Pay period 1 in full -> should mark paid, deduct account balance, and schedule period 2/2
         $pay = $this->withHeaders($headers)->postJson("/api/liabilities/{$lib['id']}/pay", [
             'amount' => 1500000,
             'account_id' => $accountId,
         ])->assertOk();
 
         $pay->assertJsonPath('liability.status', 'paid');
-        $this->assertNotNull($pay->json('next_recurring_liability'));
+        $pay->assertJsonPath('next_recurring_liability.recurrence_current', 2);
+        $pay->assertJsonPath('next_recurring_liability.recurrence_total', 2);
+
+        // Pay period 2 in full -> final period, should NOT create period 3
+        $secondId = $pay->json('next_recurring_liability.id');
+        $pay2 = $this->withHeaders($headers)->postJson("/api/liabilities/{$secondId}/pay", [
+            'amount' => 1500000,
+            'account_id' => $accountId,
+        ])->assertOk();
+
+        $pay2->assertJsonPath('liability.status', 'paid');
+        $this->assertNull($pay2->json('next_recurring_liability'));
 
         $updatedAccounts = $this->withHeaders($headers)->getJson('/api/accounts')->json('data');
-        $this->assertEquals(3500000, $updatedAccounts[0]['balance']);
+        $this->assertEquals(2000000, $updatedAccounts[0]['balance']);
     }
 }
