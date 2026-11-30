@@ -151,10 +151,11 @@ export default function LiabilitiesPage() {
         <button
           type="button"
           onClick={() => setShowAdd(true)}
-          className="pf-btn-primary h-10 px-4 rounded-full text-sm inline-flex items-center gap-1.5 cursor-pointer"
+          className="pf-btn-primary h-10 px-3.5 sm:px-4 rounded-full text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
-          <span>Tambah Kewajiban</span>
+          <span className="hidden sm:inline">Tambah Kewajiban</span>
+          <span className="sm:hidden">Tambah</span>
         </button>
       }
     >
@@ -347,8 +348,8 @@ export default function LiabilitiesPage() {
 
       {/* Add Liability Modal */}
       {showAdd && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="pf-card w-full max-w-md p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50">
+          <div className="pf-card w-full sm:max-w-md rounded-b-none sm:rounded-2xl p-5 sm:p-6 pb-safe space-y-5 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">Tambah Kewajiban Baru</h2>
               <button
@@ -495,8 +496,8 @@ export default function LiabilitiesPage() {
 
       {/* Pay Liability Modal */}
       {payTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="pf-card w-full max-w-md p-6 space-y-5">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50">
+          <div className="pf-card w-full sm:max-w-md rounded-b-none sm:rounded-2xl p-5 sm:p-6 pb-safe space-y-5 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-display text-lg font-bold">Catat Pembayaran</h2>

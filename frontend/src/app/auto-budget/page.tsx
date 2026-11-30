@@ -180,19 +180,19 @@ export default function AutoBudgetPage() {
       title="Automatic Budgeting"
       subtitle="Hitung batas aman belanja otomatis berdasarkan tanggal pemasukan & deadline kewajiban"
       action={
-        <div className="inline-flex rounded-full border border-border-subtle bg-surface p-1 text-xs font-semibold">
+        <div className="inline-flex rounded-full border border-border-subtle bg-surface p-0.5 sm:p-1 text-xs font-semibold">
           {[14, 30, 60].map((d) => (
             <button
               key={d}
               type="button"
               onClick={() => setHorizon(d)}
-              className={`rounded-full px-3 py-1.5 transition-colors cursor-pointer ${
+              className={`rounded-full px-2.5 sm:px-3 py-1 sm:py-1.5 transition-colors cursor-pointer ${
                 horizon === d
                   ? "bg-primary text-on-primary"
                   : "text-ink-secondary hover:text-ink"
               }`}
             >
-              {d} Hari
+              {d}h
             </button>
           ))}
         </div>
@@ -482,9 +482,9 @@ export default function AutoBudgetPage() {
               </div>
             </div>
 
-            {/* Chronological Cashflow Timeline Table */}
+            {/* Chronological Cashflow Timeline (Mobile Cards + Desktop Table) */}
             <div className="pf-card overflow-hidden">
-              <div className="p-6 border-b border-border-subtle">
+              <div className="p-4 sm:p-6 border-b border-border-subtle">
                 <h2 className="font-display text-base font-bold">
                   Linimasa Arus Kas &amp; Deadline ({horizon} Hari)
                 </h2>
@@ -492,7 +492,75 @@ export default function AutoBudgetPage() {
                   Urutan tanggal pemasukan yang masuk dan kewajiban yang harus dibayar beserta proyeksi saldo
                 </p>
               </div>
-              <div className="overflow-x-auto">
+
+              {/* Mobile Timeline Cards (< 768px) */}
+              <div className="md:hidden divide-y divide-border-subtle">
+                {report.timeline.map((ev, idx) => (
+                  <div
+                    key={`m-${ev.type}-${ev.date}-${idx}`}
+                    className="p-4 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          {ev.type === "income" && (
+                            <ArrowDownLeft className="h-4 w-4 text-positive shrink-0" />
+                          )}
+                          {ev.type === "liability" && (
+                            <ArrowUpRight className="h-4 w-4 text-negative shrink-0" />
+                          )}
+                          <p className="text-sm font-semibold text-ink">{ev.name}</p>
+                        </div>
+                        <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
+                          {formatDateID(ev.date)}
+                          {ev.days_from_today > 0 ? ` (+${ev.days_from_today} hari)` : ""}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          ev.status === "deficit"
+                            ? "bg-negative-bg text-negative"
+                            : ev.status === "tight"
+                            ? "bg-warning-bg text-warning"
+                            : "bg-positive-bg text-positive"
+                        }`}
+                      >
+                        {ev.status === "deficit"
+                          ? "Defisit"
+                          : ev.status === "tight"
+                          ? "Ketat"
+                          : "Aman"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs pt-1">
+                      <span
+                        className={`font-semibold tabular-nums ${
+                          ev.type === "start"
+                            ? "text-ink-muted"
+                            : ev.amount >= 0
+                            ? "text-positive"
+                            : "text-negative"
+                        }`}
+                      >
+                        {ev.type === "start"
+                          ? "Saldo awal"
+                          : `${ev.amount >= 0 ? "+" : ""}${formatIDR(ev.amount)}`}
+                      </span>
+                      <span className="text-ink-secondary tabular-nums">
+                        Saldo: <strong className="text-ink">{formatIDR(ev.balance_after)}</strong>
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table (>= 768px) */}
+              <div
+                className="hidden md:block overflow-x-auto"
+                role="region"
+                aria-label="Tabel linimasa arus kas"
+                tabIndex={0}
+              >
                 <table className="w-full text-left text-sm">
                   <thead className="bg-surface-subtle text-xs uppercase text-ink-muted">
                     <tr>

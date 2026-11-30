@@ -225,8 +225,8 @@ export default function DashboardPage() {
           {/* Charts & Category Budgets */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* 6 Month Trend */}
-            <div className="pf-card p-6 lg:col-span-2">
-              <div className="flex items-center justify-between mb-5">
+            <div className="pf-card p-4 sm:p-6 lg:col-span-2">
+              <div className="flex items-center justify-between mb-4 sm:mb-5">
                 <div>
                   <h2 className="font-display text-base font-bold">
                     Tren Pemasukan vs Pengeluaran
@@ -234,7 +234,7 @@ export default function DashboardPage() {
                   <p className="text-xs text-ink-muted">6 bulan terakhir</p>
                 </div>
               </div>
-              <div className="h-64 w-full">
+              <div className="h-52 sm:h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.trend} barGap={6}>
                     <CartesianGrid

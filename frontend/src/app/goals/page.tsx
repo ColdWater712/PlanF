@@ -306,8 +306,8 @@ export default function GoalsAndAccountsPage() {
 
       {/* Add Account Modal */}
       {showAccModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="pf-card w-full max-w-md p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50">
+          <div className="pf-card w-full sm:max-w-md rounded-b-none sm:rounded-2xl p-5 sm:p-6 pb-safe space-y-4 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">Tambah Dompet / Rekening</h2>
               <button
@@ -374,8 +374,8 @@ export default function GoalsAndAccountsPage() {
 
       {/* Add Goal Modal */}
       {showGoalModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="pf-card w-full max-w-md p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50">
+          <div className="pf-card w-full sm:max-w-md rounded-b-none sm:rounded-2xl p-5 sm:p-6 pb-safe space-y-4 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">Buat Target Tabungan</h2>
               <button
@@ -451,8 +451,8 @@ export default function GoalsAndAccountsPage() {
 
       {/* Contribute Modal */}
       {contribGoal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="pf-card w-full max-w-md p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50">
+          <div className="pf-card w-full sm:max-w-md rounded-b-none sm:rounded-2xl p-5 sm:p-6 pb-safe space-y-4 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-display text-lg font-bold">Tambah Dana Tabungan</h2>
