@@ -337,7 +337,7 @@ export default function AutoBudgetPage() {
                       Target Saldo Tiap Akhir Minggu
                     </h2>
                     <p className="text-xs text-ink-muted mt-0.5">
-                      Minimal uang yang harus tersedia setiap hari Minggu agar seluruh kewajiban (termasuk cicilan berulang) aman terbayar tepat waktu
+                      Total kebutuhan dana (tagihan minggu ini + jatuh tempo minggu depan) agar seluruh kewajiban aman terbayar tepat waktu
                     </p>
                   </div>
                   <span className="text-[11px] font-semibold text-ink-deep bg-primary-subtle rounded-full px-3 py-1 self-start sm:self-auto shrink-0">
@@ -420,11 +420,12 @@ export default function AutoBudgetPage() {
                           <p className="font-display text-lg sm:text-xl font-extrabold text-ink tabular-nums">
                             {formatIDR(wk.required_balance_end_of_week)}
                           </p>
-                          {report.summary.safety_buffer > 0 && (
-                            <p className="text-[11px] text-ink-muted tabular-nums">
-                              +Buffer: {formatShortIDR(wk.required_with_buffer)}
-                            </p>
-                          )}
+                          <p className="text-[11px] text-ink-muted tabular-nums">
+                            Minggu ini + Minggu depan
+                            {report.summary.safety_buffer > 0
+                              ? ` · +Buffer: ${formatShortIDR(wk.required_with_buffer)}`
+                              : ""}
+                          </p>
                         </div>
 
                         <div className="sm:text-right sm:border-l sm:border-border-subtle sm:pl-6">

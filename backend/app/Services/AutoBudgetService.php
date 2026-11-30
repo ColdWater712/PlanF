@@ -386,16 +386,6 @@ class AutoBudgetService
             }
         }
 
-        // Assign each expanded liability to its target week index (1-based)
-        $weekIndexOf = function (Carbon $date) use ($firstSunday): int {
-            if ($date->lte($firstSunday)) {
-                return 1;
-            }
-            $daysAfterFirstSunday = (int) $firstSunday->diffInDays($date, false);
-
-            return 1 + (int) ceil($daysAfterFirstSunday / 7);
-        };
-
         $weeks = [];
         for ($w = 1; $w <= $numWeeks; $w++) {
             $weekEnd = $firstSunday->copy()->addWeeks($w - 1);
@@ -407,7 +397,7 @@ class AutoBudgetService
             $dueThisWeekTotal = 0.0;
             $dueNextWeekItems = [];
             $dueNextWeekTotal = 0.0;
-            $sinkingReserve = 0.0;
+            $cumulativeLiabilitiesBeforeWeek = 0.0;
             $cumulativeLiabilitiesThroughWeek = 0.0;
 
             foreach ($expandedLiabilities as $item) {
@@ -415,6 +405,9 @@ class AutoBudgetService
                 $d = $item['due_date'];
                 $amt = (float) $item['amount'];
 
+                if ($d->lt($weekStart)) {
+                    $cumulativeLiabilitiesBeforeWeek += $amt;
+                }
                 if ($d->lte($weekEnd)) {
                     $cumulativeLiabilitiesThroughWeek += $amt;
                 }
@@ -436,15 +429,6 @@ class AutoBudgetService
                         'cycle_label' => $item['cycle_label'],
                     ];
                 }
-
-                // Sinking-fund reserve: for every liability due AFTER this week,
-                // accumulate its even weekly share up to the week right before it's due.
-                if ($d->gt($weekEnd)) {
-                    $dueWeekIdx = $weekIndexOf($d);
-                    $prepWeeks = max(1, $dueWeekIdx - 1);
-                    $progressRatio = min(1.0, $w / $prepWeeks);
-                    $sinkingReserve += $amt * $progressRatio;
-                }
             }
 
             $cumulativeIncomeThroughWeek = 0.0;
@@ -454,15 +438,16 @@ class AutoBudgetService
                 }
             }
 
+            $availableBeforeThisWeekBills = round($liquidBalance + $cumulativeIncomeThroughWeek - $cumulativeLiabilitiesBeforeWeek, 2);
             $projectedBalance = round($liquidBalance + $cumulativeIncomeThroughWeek - $cumulativeLiabilitiesThroughWeek, 2);
-            $requiredEndOfWeek = round(max($sinkingReserve, $dueNextWeekTotal), 2);
+            $requiredEndOfWeek = round($dueThisWeekTotal + $dueNextWeekTotal, 2);
             $requiredWithBuffer = round($requiredEndOfWeek + $safetyBuffer, 2);
-            $diff = round($projectedBalance - $requiredEndOfWeek, 2);
+            $diff = round($availableBeforeThisWeekBills - $requiredEndOfWeek, 2);
 
             $weekStatus = 'safe';
-            if ($projectedBalance < $requiredEndOfWeek) {
+            if ($availableBeforeThisWeekBills < $requiredEndOfWeek) {
                 $weekStatus = 'shortfall';
-            } elseif ($projectedBalance < $requiredWithBuffer) {
+            } elseif ($availableBeforeThisWeekBills < $requiredWithBuffer) {
                 $weekStatus = 'tight';
             }
 
