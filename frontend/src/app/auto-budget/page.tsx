@@ -181,7 +181,7 @@ export default function AutoBudgetPage() {
       subtitle="Hitung batas aman belanja otomatis berdasarkan tanggal pemasukan & deadline kewajiban"
       action={
         <div className="inline-flex rounded-full border border-border-subtle bg-surface p-0.5 sm:p-1 text-xs font-semibold">
-          {[14, 30, 60].map((d) => (
+          {[14, 30, 60, 90].map((d) => (
             <button
               key={d}
               type="button"
@@ -323,6 +323,128 @@ export default function AutoBudgetPage() {
                 </div>
               </div>
             </div>
+
+            {/* Weekly End-of-Week Target Balance Planner */}
+            {report.weekly_plan && report.weekly_plan.length > 0 && (
+              <div className="pf-card overflow-hidden">
+                <div className="p-4 sm:p-6 border-b border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-base font-bold">
+                      Target Saldo Tiap Akhir Minggu
+                    </h2>
+                    <p className="text-xs text-ink-muted mt-0.5">
+                      Minimal uang yang harus tersedia setiap hari Minggu agar seluruh kewajiban (termasuk cicilan berulang) aman terbayar tepat waktu
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-semibold text-ink-deep bg-primary-subtle rounded-full px-3 py-1 self-start sm:self-auto shrink-0">
+                    {report.weekly_plan.length} Minggu ke Depan
+                  </span>
+                </div>
+
+                <div className="divide-y divide-border-subtle">
+                  {report.weekly_plan.map((wk) => (
+                    <div
+                      key={wk.week_number}
+                      className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-surface-subtle/40 transition-colors"
+                    >
+                      {/* Week Label & Bills */}
+                      <div className="space-y-2 min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="inline-flex items-center rounded-lg bg-surface-subtle px-2.5 py-1 text-xs font-bold text-ink">
+                            Minggu {wk.week_number}
+                          </span>
+                          <span className="text-xs sm:text-sm font-semibold text-ink tabular-nums">
+                            Akhir: {formatDateID(wk.week_end)}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              wk.status === "shortfall"
+                                ? "bg-negative-bg text-negative"
+                                : wk.status === "tight"
+                                ? "bg-warning-bg text-warning"
+                                : "bg-positive-bg text-positive"
+                            }`}
+                          >
+                            {wk.status === "shortfall"
+                              ? `Kurang ${formatIDR(wk.shortfall)}`
+                              : wk.status === "tight"
+                              ? "Cukup (Ketat)"
+                              : `Aman (+${formatShortIDR(wk.surplus)})`}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
+                          <span className="tabular-nums">
+                            Bayar minggu ini:{" "}
+                            <strong className="text-ink">
+                              {formatIDR(wk.due_this_week_total)}
+                            </strong>
+                          </span>
+                          <span className="tabular-nums">
+                            Jatuh tempo minggu depan:{" "}
+                            <strong className="text-ink">
+                              {formatIDR(wk.due_next_week_total)}
+                            </strong>
+                          </span>
+                        </div>
+
+                        {wk.due_this_week_items.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {wk.due_this_week_items.map((item, i) => (
+                              <span
+                                key={`${wk.week_number}-bill-${i}`}
+                                className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-[11px] text-ink-secondary tabular-nums"
+                              >
+                                <span className="font-medium text-ink">
+                                  {item.name}
+                                  {item.cycle_label ? ` (${item.cycle_label})` : ""}
+                                </span>
+                                <span>· {formatShortIDR(item.amount)}</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Target Balance vs Projected Balance */}
+                      <div className="grid grid-cols-2 sm:flex sm:items-center gap-3 sm:gap-6 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-border-subtle">
+                        <div className="sm:text-right">
+                          <p className="text-[11px] uppercase font-semibold text-ink-muted">
+                            Harus Punya (Min.)
+                          </p>
+                          <p className="font-display text-lg sm:text-xl font-extrabold text-ink tabular-nums">
+                            {formatIDR(wk.required_balance_end_of_week)}
+                          </p>
+                          {report.summary.safety_buffer > 0 && (
+                            <p className="text-[11px] text-ink-muted tabular-nums">
+                              +Buffer: {formatShortIDR(wk.required_with_buffer)}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="sm:text-right sm:border-l sm:border-border-subtle sm:pl-6">
+                          <p className="text-[11px] uppercase font-semibold text-ink-muted">
+                            Proyeksi Saldo Anda
+                          </p>
+                          <p
+                            className={`font-display text-base sm:text-lg font-bold tabular-nums ${
+                              wk.status === "shortfall"
+                                ? "text-negative"
+                                : "text-positive"
+                            }`}
+                          >
+                            {formatIDR(wk.projected_balance_end_of_week)}
+                          </p>
+                          <p className="text-[11px] text-ink-muted">
+                            setelah bayar minggu ini
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Cashflow Projection Chart + What-If Simulator */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

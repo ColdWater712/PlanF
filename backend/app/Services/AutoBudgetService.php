@@ -261,6 +261,16 @@ class AutoBudgetService
             ],
         ];
 
+        // Build weekly end-of-week target plan ("tiap akhir minggu harus punya berapa")
+        $weeklyPlan = $this->buildWeeklyPlan(
+            $liquidBalance,
+            $safetyBuffer,
+            $liabilities,
+            $schedules,
+            $today,
+            $horizonDays
+        );
+
         return [
             'horizon_days' => $horizonDays,
             'generated_at' => now()->toIso8601String(),
@@ -284,8 +294,196 @@ class AutoBudgetService
             'bottleneck' => $tightestBottleneck,
             'lowest_point' => $bottleneckEvent,
             'timeline' => $timeline,
+            'weekly_plan' => $weeklyPlan,
             'allocations' => $allocations,
         ];
+    }
+
+    /**
+     * Build week-by-week end-of-week target balance plan so the user knows
+     * how much cash they must hold every Sunday to pay all upcoming liabilities safely.
+     */
+    private function buildWeeklyPlan(
+        float $liquidBalance,
+        float $safetyBuffer,
+        $liabilities,
+        $schedules,
+        Carbon $today,
+        int $horizonDays
+    ): array {
+        $numWeeks = max(2, (int) ceil($horizonDays / 7));
+        $firstSunday = $today->copy()->endOfWeek(Carbon::SUNDAY)->startOfDay();
+        // Lookahead covers 1 extra month past the last displayed week so sinking fund accounts for upcoming bills
+        $lookaheadEnd = $firstSunday->copy()->addWeeks($numWeeks + 4);
+
+        // Expand all liabilities (including recurring future cycles within lookahead)
+        $expandedLiabilities = [];
+        foreach ($liabilities as $liability) {
+            $remaining = $liability->remaining_amount;
+            if ($remaining <= 0) {
+                continue;
+            }
+
+            $dueDate = Carbon::parse($liability->due_date)->startOfDay();
+            $effectiveDate = $dueDate->lt($today) ? $today->copy() : $dueDate->copy();
+
+            if ($effectiveDate->lte($lookaheadEnd)) {
+                $expandedLiabilities[] = [
+                    'id' => $liability->id,
+                    'name' => $liability->name,
+                    'due_date' => $effectiveDate->copy(),
+                    'original_date' => $dueDate->toDateString(),
+                    'amount' => $remaining,
+                    'cycle_label' => $liability->is_recurring && $liability->recurrence_total
+                        ? ($liability->recurrence_current ?? 1) . '/' . $liability->recurrence_total
+                        : null,
+                ];
+            }
+
+            // Project future recurring cycles
+            if ($liability->is_recurring && in_array($liability->recurrence_interval, ['monthly', 'yearly'], true)) {
+                $cycle = (int) ($liability->recurrence_current ?? 1);
+                $maxCycle = $liability->recurrence_total ? (int) $liability->recurrence_total : null;
+                $cursor = $dueDate->copy();
+                $guard = 0;
+
+                while ($guard < 24) {
+                    $cycle++;
+                    if ($maxCycle !== null && $cycle > $maxCycle) {
+                        break;
+                    }
+                    $cursor = $liability->recurrence_interval === 'yearly'
+                        ? $cursor->copy()->addYear()
+                        : $cursor->copy()->addMonthNoOverflow();
+
+                    if ($cursor->gt($lookaheadEnd)) {
+                        break;
+                    }
+                    if ($cursor->gte($today)) {
+                        $expandedLiabilities[] = [
+                            'id' => $liability->id,
+                            'name' => $liability->name,
+                            'due_date' => $cursor->copy(),
+                            'original_date' => $cursor->toDateString(),
+                            'amount' => (float) $liability->total_amount,
+                            'cycle_label' => $maxCycle ? "{$cycle}/{$maxCycle}" : null,
+                        ];
+                    }
+                    $guard++;
+                }
+            }
+        }
+
+        // Expand scheduled incomes up to the end of the displayed weeks
+        $planEnd = $firstSunday->copy()->addWeeks($numWeeks - 1);
+        $expandedIncomes = [];
+        foreach ($schedules as $schedule) {
+            foreach ($this->expandIncomeOccurrences($schedule->expected_date, $schedule->frequency, $today, $planEnd) as $occ) {
+                $expandedIncomes[] = [
+                    'date' => $occ->copy(),
+                    'amount' => (float) $schedule->amount,
+                ];
+            }
+        }
+
+        // Assign each expanded liability to its target week index (1-based)
+        $weekIndexOf = function (Carbon $date) use ($firstSunday): int {
+            if ($date->lte($firstSunday)) {
+                return 1;
+            }
+            $daysAfterFirstSunday = (int) $firstSunday->diffInDays($date, false);
+
+            return 1 + (int) ceil($daysAfterFirstSunday / 7);
+        };
+
+        $weeks = [];
+        for ($w = 1; $w <= $numWeeks; $w++) {
+            $weekEnd = $firstSunday->copy()->addWeeks($w - 1);
+            $weekStart = $w === 1 ? $today->copy() : $weekEnd->copy()->subDays(6);
+            $nextWeekStart = $weekEnd->copy()->addDay();
+            $nextWeekEnd = $weekEnd->copy()->addDays(7);
+
+            $dueThisWeekItems = [];
+            $dueThisWeekTotal = 0.0;
+            $dueNextWeekItems = [];
+            $dueNextWeekTotal = 0.0;
+            $sinkingReserve = 0.0;
+            $cumulativeLiabilitiesThroughWeek = 0.0;
+
+            foreach ($expandedLiabilities as $item) {
+                /** @var Carbon $d */
+                $d = $item['due_date'];
+                $amt = (float) $item['amount'];
+
+                if ($d->lte($weekEnd)) {
+                    $cumulativeLiabilitiesThroughWeek += $amt;
+                }
+
+                if ($d->gte($weekStart) && $d->lte($weekEnd)) {
+                    $dueThisWeekTotal += $amt;
+                    $dueThisWeekItems[] = [
+                        'name' => $item['name'],
+                        'amount' => round($amt, 2),
+                        'due_date' => $item['original_date'],
+                        'cycle_label' => $item['cycle_label'],
+                    ];
+                } elseif ($d->gte($nextWeekStart) && $d->lte($nextWeekEnd)) {
+                    $dueNextWeekTotal += $amt;
+                    $dueNextWeekItems[] = [
+                        'name' => $item['name'],
+                        'amount' => round($amt, 2),
+                        'due_date' => $item['original_date'],
+                        'cycle_label' => $item['cycle_label'],
+                    ];
+                }
+
+                // Sinking-fund reserve: for every liability due AFTER this week,
+                // accumulate its even weekly share up to the week right before it's due.
+                if ($d->gt($weekEnd)) {
+                    $dueWeekIdx = $weekIndexOf($d);
+                    $prepWeeks = max(1, $dueWeekIdx - 1);
+                    $progressRatio = min(1.0, $w / $prepWeeks);
+                    $sinkingReserve += $amt * $progressRatio;
+                }
+            }
+
+            $cumulativeIncomeThroughWeek = 0.0;
+            foreach ($expandedIncomes as $inc) {
+                if ($inc['date']->lte($weekEnd)) {
+                    $cumulativeIncomeThroughWeek += $inc['amount'];
+                }
+            }
+
+            $projectedBalance = round($liquidBalance + $cumulativeIncomeThroughWeek - $cumulativeLiabilitiesThroughWeek, 2);
+            $requiredEndOfWeek = round(max($sinkingReserve, $dueNextWeekTotal), 2);
+            $requiredWithBuffer = round($requiredEndOfWeek + $safetyBuffer, 2);
+            $diff = round($projectedBalance - $requiredEndOfWeek, 2);
+
+            $weekStatus = 'safe';
+            if ($projectedBalance < $requiredEndOfWeek) {
+                $weekStatus = 'shortfall';
+            } elseif ($projectedBalance < $requiredWithBuffer) {
+                $weekStatus = 'tight';
+            }
+
+            $weeks[] = [
+                'week_number' => $w,
+                'week_start' => $weekStart->toDateString(),
+                'week_end' => $weekEnd->toDateString(),
+                'due_this_week_total' => round($dueThisWeekTotal, 2),
+                'due_this_week_items' => $dueThisWeekItems,
+                'due_next_week_total' => round($dueNextWeekTotal, 2),
+                'due_next_week_items' => $dueNextWeekItems,
+                'required_balance_end_of_week' => $requiredEndOfWeek,
+                'required_with_buffer' => $requiredWithBuffer,
+                'projected_balance_end_of_week' => $projectedBalance,
+                'shortfall' => $diff < 0 ? round(abs($diff), 2) : 0.0,
+                'surplus' => $diff > 0 ? $diff : 0.0,
+                'status' => $weekStatus,
+            ];
+        }
+
+        return $weeks;
     }
 
     /**

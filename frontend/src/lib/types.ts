@@ -97,6 +97,29 @@ export interface TimelineEvent {
   days_from_today: number;
 }
 
+export interface WeeklyPlanLiabilityRef {
+  name: string;
+  amount: number;
+  due_date: string;
+  cycle_label: string | null;
+}
+
+export interface WeeklyPlanItem {
+  week_number: number;
+  week_start: string;
+  week_end: string;
+  due_this_week_total: number;
+  due_this_week_items: WeeklyPlanLiabilityRef[];
+  due_next_week_total: number;
+  due_next_week_items: WeeklyPlanLiabilityRef[];
+  required_balance_end_of_week: number;
+  required_with_buffer: number;
+  projected_balance_end_of_week: number;
+  shortfall: number;
+  surplus: number;
+  status: "safe" | "tight" | "shortfall";
+}
+
 export interface AutoBudgetReport {
   horizon_days: number;
   generated_at: string;
@@ -128,6 +151,7 @@ export interface AutoBudgetReport {
     daily_limit_until_due: number;
   } | null;
   timeline: TimelineEvent[];
+  weekly_plan?: WeeklyPlanItem[];
   allocations: {
     label: string;
     amount: number;

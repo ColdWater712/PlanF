@@ -34,6 +34,18 @@ class PlanFApiTest extends TestCase
                     'safe_to_spend_total',
                 ],
                 'timeline',
+                'weekly_plan' => [
+                    '*' => [
+                        'week_number',
+                        'week_start',
+                        'week_end',
+                        'due_this_week_total',
+                        'due_next_week_total',
+                        'required_balance_end_of_week',
+                        'projected_balance_end_of_week',
+                        'status',
+                    ],
+                ],
             ],
             'trend',
             'upcoming_liabilities',
