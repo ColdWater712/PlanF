@@ -11,9 +11,9 @@ class AutoBudgetService
      * Compute date-aware automatic budgeting and safe-to-spend limits
      * based on current liquid balances, scheduled incomes, and liability deadlines.
      */
-    public function calculate(User $user, int $horizonDays = 30, ?array $simulatedPurchase = null): array
+    public function calculate(User $user, int $horizonDays = 30, ?array $simulatedPurchase = null, ?string $asOfDate = null): array
     {
-        $today = Carbon::today();
+        $today = $asOfDate ? Carbon::parse($asOfDate)->startOfDay() : Carbon::today();
         $horizonEnd = $today->copy()->addDays($horizonDays);
 
         $liquidBalance = (float) $user->accounts()
@@ -313,8 +313,9 @@ class AutoBudgetService
     ): array {
         $numWeeks = max(2, (int) ceil($horizonDays / 7));
         $firstSunday = $today->copy()->endOfWeek(Carbon::SUNDAY)->startOfDay();
-        // Lookahead covers 1 extra month past the last displayed week so sinking fund accounts for upcoming bills
-        $lookaheadEnd = $firstSunday->copy()->addWeeks($numWeeks + 4);
+        $planEnd = $firstSunday->copy()->addWeeks($numWeeks - 1);
+        // Lookahead covers 1 week past the last displayed Sunday so every week sees its next week's bills
+        $lookaheadEnd = $planEnd->copy()->addDays(7);
 
         // Expand all liabilities (including recurring future cycles within lookahead)
         $expandedLiabilities = [];
@@ -375,7 +376,6 @@ class AutoBudgetService
         }
 
         // Expand scheduled incomes up to the end of the displayed weeks
-        $planEnd = $firstSunday->copy()->addWeeks($numWeeks - 1);
         $expandedIncomes = [];
         foreach ($schedules as $schedule) {
             foreach ($this->expandIncomeOccurrences($schedule->expected_date, $schedule->frequency, $today, $planEnd) as $occ) {

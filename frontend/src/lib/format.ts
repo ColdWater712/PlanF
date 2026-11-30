@@ -22,11 +22,40 @@ export function formatShortIDR(value: number): string {
   return formatIDR(value);
 }
 
+export function getLocalDateISO(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export function formatDateID(dateStr: string | null | undefined): string {
   if (!dateStr) return "-";
   const d = new Date(`${dateStr}T00:00:00`);
   if (Number.isNaN(d.getTime())) return dateStr;
   return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(d);
+}
+
+export function formatShortDateID(dateStr: string | null | undefined): string {
+  if (!dateStr) return "-";
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+  }).format(d);
+}
+
+export function formatWeekdayDateID(dateStr: string | null | undefined): string {
+  if (!dateStr) return "-";
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",

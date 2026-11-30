@@ -22,6 +22,8 @@ services:
         sync: false
       - key: APP_LOCALE
         value: id
+      - key: APP_TIMEZONE
+        value: Asia/Jakarta
       - key: LOG_CHANNEL
         value: stderr
       - key: LOG_LEVEL

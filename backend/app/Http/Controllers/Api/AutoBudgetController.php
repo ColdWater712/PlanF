@@ -15,8 +15,9 @@ class AutoBudgetController extends Controller
     {
         $horizon = (int) $request->query('horizon_days', 30);
         $horizon = max(7, min(90, $horizon));
+        $todayParam = $request->query('today');
 
-        $result = $this->autoBudgetService->calculate($request->user(), $horizon);
+        $result = $this->autoBudgetService->calculate($request->user(), $horizon, null, is_string($todayParam) ? $todayParam : null);
 
         return response()->json($result);
     }

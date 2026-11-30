@@ -28,8 +28,11 @@ import { apiFetch, ApiError } from "@/lib/api";
 import {
   formatDateID,
   formatIDR,
+  formatShortDateID,
   formatShortIDR,
+  formatWeekdayDateID,
   FREQUENCY_LABELS,
+  getLocalDateISO,
 } from "@/lib/format";
 import { Account, AutoBudgetReport, IncomeSchedule, User } from "@/lib/types";
 
@@ -74,8 +77,9 @@ export default function AutoBudgetPage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
+      const localToday = getLocalDateISO();
       const [abRes, incRes, accRes, meRes] = await Promise.all([
-        apiFetch<AutoBudgetReport>(`/auto-budget?horizon_days=${horizon}`),
+        apiFetch<AutoBudgetReport>(`/auto-budget?horizon_days=${horizon}&today=${localToday}`),
         apiFetch<{ data: IncomeSchedule[] }>("/income-schedules"),
         apiFetch<{ data: Account[] }>("/accounts"),
         apiFetch<{ user: User }>("/auth/me"),
@@ -92,7 +96,7 @@ export default function AutoBudgetPage() {
   }, [horizon]);
 
   useEffect(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateISO();
     setSimDate((prev) => prev || today);
     setIncDate((prev) => prev || today);
   }, []);
@@ -354,7 +358,7 @@ export default function AutoBudgetPage() {
                             Minggu {wk.week_number}
                           </span>
                           <span className="text-xs sm:text-sm font-semibold text-ink tabular-nums">
-                            Akhir: {formatDateID(wk.week_end)}
+                            {formatShortDateID(wk.week_start)} – {formatWeekdayDateID(wk.week_end)}
                           </span>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
@@ -399,6 +403,7 @@ export default function AutoBudgetPage() {
                                   {item.name}
                                   {item.cycle_label ? ` (${item.cycle_label})` : ""}
                                 </span>
+                                <span>· {formatShortDateID(item.due_date)}</span>
                                 <span>· {formatShortIDR(item.amount)}</span>
                               </span>
                             ))}
