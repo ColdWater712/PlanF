@@ -7,15 +7,25 @@ import {
   ArrowLeftRight,
   Calculator,
   CalendarClock,
+  Fingerprint,
   LayoutDashboard,
   LogOut,
   Menu,
   PiggyBank,
+  Trash2,
   X,
 } from "lucide-react";
-import { apiFetch, clearToken, getToken } from "@/lib/api";
+import { apiFetch, ApiError, clearToken, getToken } from "@/lib/api";
+import { checkPasskeySupport, registerPasskeyOnDevice } from "@/lib/passkey";
 import { User } from "@/lib/types";
 import { ThemeToggle } from "./ThemeToggle";
+
+interface SavedPasskey {
+  id: number;
+  name: string;
+  last_used_at: string | null;
+  created_at: string;
+}
 
 const NAV_ITEMS = [
   { href: "/", label: "Ringkasan", shortLabel: "Beranda", icon: LayoutDashboard },
@@ -41,6 +51,13 @@ export function AppShell({
   const [user, setUser] = useState<User | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  // Passkey modal state
+  const [showPasskeyModal, setShowPasskeyModal] = useState(false);
+  const [passkeySupported, setPasskeySupported] = useState(false);
+  const [passkeys, setPasskeys] = useState<SavedPasskey[]>([]);
+  const [passkeyMsg, setPasskeyMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+
   useEffect(() => {
     const token = getToken();
     if (!token) {
@@ -49,11 +66,48 @@ export function AppShell({
     }
     apiFetch<{ user: User }>("/auth/me")
       .then((res) => setUser(res.user))
-      .catch(() => {
-        clearToken();
-        router.replace("/login");
+      .catch((err) => {
+        // Only log out on actual 401 Unauthorized — NOT on Render cold-start/network hiccups!
+        if (err instanceof ApiError && err.status === 401) {
+          clearToken();
+          router.replace("/login");
+        }
       });
+
+    checkPasskeySupport().then((c) => setPasskeySupported(c.supported));
   }, [router]);
+
+  const openPasskeyModal = async () => {
+    setMobileOpen(false);
+    setPasskeyMsg(null);
+    setShowPasskeyModal(true);
+    try {
+      const res = await apiFetch<{ data: SavedPasskey[] }>("/auth/passkeys");
+      setPasskeys(res.data);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleRegisterPasskey = async () => {
+    setPasskeyBusy(true);
+    setPasskeyMsg(null);
+    try {
+      const res = await registerPasskeyOnDevice();
+      setPasskeyMsg({ ok: res.ok, text: res.message });
+      if (res.ok) {
+        const list = await apiFetch<{ data: SavedPasskey[] }>("/auth/passkeys");
+        setPasskeys(list.data);
+      }
+    } finally {
+      setPasskeyBusy(false);
+    }
+  };
+
+  const handleDeletePasskey = async (id: number) => {
+    await apiFetch(`/auth/passkeys/${id}`, { method: "DELETE" });
+    setPasskeys((prev) => prev.filter((p) => p.id !== id));
+  };
 
   const handleLogout = async () => {
     try {
@@ -105,7 +159,17 @@ export function AppShell({
           })}
         </nav>
 
-        <div className="border-t border-border-subtle p-4">
+        <div className="border-t border-border-subtle p-4 space-y-2.5">
+          {passkeySupported && (
+            <button
+              type="button"
+              onClick={openPasskeyModal}
+              className="w-full flex items-center gap-2.5 rounded-xl bg-surface-subtle px-3 py-2 text-xs font-semibold text-ink hover:bg-primary-subtle hover:text-ink-deep transition-colors cursor-pointer"
+            >
+              <Fingerprint className="h-4 w-4 shrink-0" />
+              <span>Sidik Jari / Passkey</span>
+            </button>
+          )}
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-ink">
@@ -120,6 +184,7 @@ export function AppShell({
               onClick={handleLogout}
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-ink-muted hover:bg-surface-subtle hover:text-negative transition-colors cursor-pointer"
               title="Keluar"
+              aria-label="Keluar"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -171,6 +236,17 @@ export function AppShell({
                   </Link>
                 );
               })}
+
+              {passkeySupported && (
+                <button
+                  type="button"
+                  onClick={openPasskeyModal}
+                  className="w-full mt-2 flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium text-ink-secondary hover:bg-surface-subtle"
+                >
+                  <Fingerprint className="h-4 w-4" />
+                  <span>Sidik Jari / Passkey</span>
+                </button>
+              )}
             </nav>
             <div className="border-t border-border-subtle p-4 pb-safe flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -227,7 +303,7 @@ export function AppShell({
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar (Android/Mobile Thumb-Friendly) */}
+      {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Navigasi utama"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border-subtle bg-surface/95 backdrop-blur-md pb-safe"
@@ -261,6 +337,99 @@ export function AppShell({
           })}
         </div>
       </nav>
+
+      {/* Passkey / Fingerprint Management Modal */}
+      {showPasskeyModal && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50">
+          <div className="pf-card w-full sm:max-w-md rounded-b-none sm:rounded-2xl p-5 sm:p-6 pb-safe space-y-5 max-h-[90dvh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Fingerprint className="h-5 w-5 text-ink-deep" />
+                <h2 className="font-display text-lg font-bold">
+                  Login Sidik Jari / Passkey
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPasskeyModal(false)}
+                className="h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-surface-subtle cursor-pointer"
+                aria-label="Tutup"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-ink-secondary leading-relaxed">
+              Daftarkan sidik jari Android, Face ID, atau Windows Hello laptop Anda
+              agar bisa masuk ke PlanF tanpa mengetik password.
+            </p>
+
+            {passkeyMsg && (
+              <div
+                className={`rounded-xl px-3.5 py-2.5 text-xs font-medium ${
+                  passkeyMsg.ok
+                    ? "bg-positive-bg text-positive"
+                    : "bg-negative-bg text-negative"
+                }`}
+              >
+                {passkeyMsg.text}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleRegisterPasskey}
+              disabled={passkeyBusy}
+              className="w-full pf-btn-primary h-11 rounded-full text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <Fingerprint className="h-4 w-4" />
+              <span>
+                {passkeyBusy
+                  ? "Menunggu verifikasi perangkat..."
+                  : "Daftarkan Sidik Jari Perangkat Ini"}
+              </span>
+            </button>
+
+            <div className="space-y-2 pt-2 border-t border-border-subtle">
+              <p className="text-xs font-semibold uppercase text-ink-muted">
+                Perangkat Terdaftar ({passkeys.length})
+              </p>
+              {passkeys.length === 0 ? (
+                <p className="text-xs text-ink-muted py-2">
+                  Belum ada perangkat passkey terdaftar.
+                </p>
+              ) : (
+                <div className="divide-y divide-border-subtle">
+                  {passkeys.map((pk) => (
+                    <div
+                      key={pk.id}
+                      className="py-2.5 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-ink truncate">
+                          {pk.name}
+                        </p>
+                        <p className="text-[11px] text-ink-muted">
+                          Terdaftar{" "}
+                          {new Date(pk.created_at).toLocaleDateString("id-ID")}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePasskey(pk.id)}
+                        className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-negative hover:bg-negative-bg cursor-pointer"
+                        aria-label={`Hapus passkey ${pk.name}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

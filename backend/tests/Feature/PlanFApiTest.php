@@ -135,5 +135,32 @@ class PlanFApiTest extends TestCase
 
         $updatedAccounts = $this->withHeaders($headers)->getJson('/api/accounts')->json('data');
         $this->assertEquals(2000000, $updatedAccounts[0]['balance']);
+
+        // Login with remember=true and check passkey options + unknown credential 404
+        $loginRemember = $this->postJson('/api/auth/login', [
+            'email' => 'test@planf.id',
+            'password' => 'secret1234',
+            'remember' => true,
+        ])->assertOk()->assertJsonPath('remember', true);
+
+        $rememberHeaders = ['Authorization' => 'Bearer ' . $loginRemember->json('token')];
+
+        $this->withHeaders($rememberHeaders)
+            ->postJson('/api/auth/passkey/register/options')
+            ->assertOk()
+            ->assertJsonStructure(['challenge', 'rp' => ['id', 'name'], 'user' => ['id', 'name']]);
+
+        $this->postJson('/api/auth/passkey/login/options')
+            ->assertOk()
+            ->assertJsonStructure(['challenge', 'rpId', 'allowCredentials']);
+
+        $this->postJson('/api/auth/passkey/login/verify', [
+            'id' => 'unknown-credential-id',
+            'response' => [
+                'clientDataJSON' => 'e30',
+                'authenticatorData' => 'e30',
+                'signature' => 'e30',
+            ],
+        ])->assertNotFound();
     }
 }

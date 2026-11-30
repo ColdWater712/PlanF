@@ -76,6 +76,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
+            'remember' => ['sometimes', 'boolean'],
         ]);
 
         $user = User::where('email', $validated['email'])->first();
@@ -86,11 +87,15 @@ class AuthController extends Controller
             ]);
         }
 
-        $token = $user->createToken('planf-web')->plainTextToken;
+        $remember = (bool) ($validated['remember'] ?? true);
+        $expiresAt = $remember ? now()->addDays(90) : now()->addHours(12);
+        $token = $user->createToken('planf-web', ['*'], $expiresAt)->plainTextToken;
 
         return response()->json([
             'user' => $user,
             'token' => $token,
+            'remember' => $remember,
+            'expires_at' => $expiresAt->toIso8601String(),
         ]);
     }
 

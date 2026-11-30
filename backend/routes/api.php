@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\IncomeScheduleController;
 use App\Http\Controllers\Api\LiabilityController;
+use App\Http\Controllers\Api\PasskeyController;
 use App\Http\Controllers\Api\SavingsGoalController;
 use App\Http\Controllers\Api\TransactionController;
 use Illuminate\Support\Facades\Route;
@@ -17,12 +18,18 @@ Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
     Route::post('/demo', [AuthController::class, 'demoLogin']);
+    Route::post('/passkey/login/options', [PasskeyController::class, 'loginOptions']);
+    Route::post('/passkey/login/verify', [PasskeyController::class, 'loginVerify']);
 });
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::put('/auth/settings', [AuthController::class, 'updateSettings']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
+    Route::get('/auth/passkeys', [PasskeyController::class, 'index']);
+    Route::post('/auth/passkey/register/options', [PasskeyController::class, 'registerOptions']);
+    Route::post('/auth/passkey/register/verify', [PasskeyController::class, 'registerVerify']);
+    Route::delete('/auth/passkeys/{id}', [PasskeyController::class, 'destroy']);
 
     Route::get('/dashboard', [DashboardController::class, 'index']);
 

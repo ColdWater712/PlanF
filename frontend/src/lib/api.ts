@@ -2,19 +2,26 @@ const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
 
 const TOKEN_KEY = "planf_token";
+const LAST_EMAIL_KEY = "planf_last_email";
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
 }
 
-export function setToken(token: string): void {
+export function setToken(token: string, remember: boolean = true): void {
   try {
-    localStorage.setItem(TOKEN_KEY, token);
+    if (remember) {
+      localStorage.setItem(TOKEN_KEY, token);
+      sessionStorage.removeItem(TOKEN_KEY);
+    } else {
+      sessionStorage.setItem(TOKEN_KEY, token);
+      localStorage.removeItem(TOKEN_KEY);
+    }
   } catch {
     // ignore storage errors
   }
@@ -23,6 +30,24 @@ export function setToken(token: string): void {
 export function clearToken(): void {
   try {
     localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function getLastEmail(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return localStorage.getItem(LAST_EMAIL_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setLastEmail(email: string): void {
+  try {
+    localStorage.setItem(LAST_EMAIL_KEY, email);
   } catch {
     // ignore
   }
@@ -61,7 +86,10 @@ export async function apiFetch<T>(
 
   if (res.status === 401 && typeof window !== "undefined") {
     clearToken();
-    if (!window.location.pathname.startsWith("/login") && !window.location.pathname.startsWith("/register")) {
+    if (
+      !window.location.pathname.startsWith("/login") &&
+      !window.location.pathname.startsWith("/register")
+    ) {
       window.location.href = "/login";
     }
   }
