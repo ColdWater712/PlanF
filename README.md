@@ -48,3 +48,7 @@ Buka browser ke `http://localhost:3000`.
 Klik tombol **"Coba Langsung dengan Akun Demo"** di halaman login, atau masuk manual dengan:
 - **Email:** `demo@planf.id`
 - **Password:** `password123`
+
+## Deploy Gratis (Vercel + Render + TiDB Cloud)
+
+Lihat panduan lengkap langkah demi langkah di [DEPLOY.md](./DEPLOY.md).
