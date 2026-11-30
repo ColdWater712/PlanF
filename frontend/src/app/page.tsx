@@ -29,6 +29,7 @@ import {
   formatDueBadge,
   formatIDR,
   formatShortIDR,
+  getLocalDateISO,
 } from "@/lib/format";
 import { DashboardData } from "@/lib/types";
 
@@ -38,7 +39,8 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    apiFetch<DashboardData>("/dashboard")
+    const localToday = getLocalDateISO();
+    apiFetch<DashboardData>(`/dashboard?today=${localToday}`)
       .then(setData)
       .catch((err) => setError(err.message || "Gagal memuat ringkasan."))
       .finally(() => setLoading(false));
@@ -221,6 +223,65 @@ export default function DashboardPage() {
               </div>
             </div>
           </div>
+
+          {/* Liability Windows Strip: 7 Hari, 14 Hari, 30 Hari */}
+          {data.liability_windows && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <Link
+                href="/liabilities"
+                className="pf-card p-4 sm:p-5 flex items-center justify-between gap-3 hover:border-warning/60 transition-colors"
+              >
+                <div>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-warning">
+                    Kewajiban ≤ 7 Hari
+                  </span>
+                  <p className="font-display text-xl sm:text-2xl font-bold tabular-nums text-ink mt-1">
+                    {formatIDR(data.liability_windows.days_7.total)}
+                  </p>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    {data.liability_windows.days_7.count} tagihan jatuh tempo segera
+                  </p>
+                </div>
+                <CalendarClock className="h-5 w-5 text-warning shrink-0" />
+              </Link>
+
+              <Link
+                href="/liabilities"
+                className="pf-card p-4 sm:p-5 flex items-center justify-between gap-3 hover:border-ink-muted/60 transition-colors"
+              >
+                <div>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                    Kewajiban ≤ 14 Hari
+                  </span>
+                  <p className="font-display text-xl sm:text-2xl font-bold tabular-nums text-ink mt-1">
+                    {formatIDR(data.liability_windows.days_14.total)}
+                  </p>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    {data.liability_windows.days_14.count} tagihan dalam 2 minggu
+                  </p>
+                </div>
+                <CalendarClock className="h-5 w-5 text-ink-secondary shrink-0" />
+              </Link>
+
+              <Link
+                href="/liabilities"
+                className="pf-card p-4 sm:p-5 flex items-center justify-between gap-3 hover:border-negative/60 transition-colors"
+              >
+                <div>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-negative">
+                    Kewajiban 30 Hari (1 Bulan)
+                  </span>
+                  <p className="font-display text-xl sm:text-2xl font-bold tabular-nums text-negative mt-1">
+                    {formatIDR(data.liability_windows.days_30.total)}
+                  </p>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    {data.liability_windows.days_30.count} tagihan dalam 1 bulan
+                  </p>
+                </div>
+                <CalendarClock className="h-5 w-5 text-negative shrink-0" />
+              </Link>
+            </div>
+          )}
 
           {/* Charts & Category Budgets */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

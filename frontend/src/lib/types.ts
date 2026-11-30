@@ -170,6 +170,11 @@ export interface DashboardData {
     net_cashflow: number;
     savings_rate_pct: number;
   };
+  liability_windows?: {
+    days_7: { total: number; count: number };
+    days_14: { total: number; count: number };
+    days_30: { total: number; count: number };
+  };
   auto_budget: AutoBudgetReport;
   trend: { month: string; income: number; expense: number; net: number }[];
   category_breakdown: {

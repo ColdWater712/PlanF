@@ -15,7 +15,11 @@ class DashboardController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $now = Carbon::now();
+        $todayParam = $request->query('today');
+        $today = is_string($todayParam) && $todayParam !== ''
+            ? Carbon::parse($todayParam)->startOfDay()
+            : Carbon::today();
+        $now = $today->copy();
         $startOfMonth = $now->copy()->startOfMonth()->toDateString();
         $endOfMonth = $now->copy()->endOfMonth()->toDateString();
 
@@ -79,11 +83,20 @@ class DashboardController extends Controller
             ->sortByDesc('spent')
             ->values();
 
-        $upcomingLiabilities = $user->liabilities()
+        $allActiveLiabilities = $user->liabilities()
             ->whereIn('status', ['unpaid', 'partial', 'overdue'])
             ->orderBy('due_date', 'asc')
-            ->limit(6)
             ->get();
+
+        $limit7 = $today->copy()->addDays(7);
+        $limit14 = $today->copy()->addDays(14);
+        $limit30 = $today->copy()->addMonthNoOverflow();
+
+        $window7 = $allActiveLiabilities->filter(fn ($l) => Carbon::parse($l->due_date)->startOfDay()->lte($limit7));
+        $window14 = $allActiveLiabilities->filter(fn ($l) => Carbon::parse($l->due_date)->startOfDay()->lte($limit14));
+        $window30 = $allActiveLiabilities->filter(fn ($l) => Carbon::parse($l->due_date)->startOfDay()->lte($limit30));
+
+        $upcomingLiabilities = $allActiveLiabilities->take(6)->values();
 
         $recentTransactions = $user->transactions()
             ->with(['account:id,name,type,color', 'category:id,name,color,icon'])
@@ -94,7 +107,7 @@ class DashboardController extends Controller
 
         $accounts = $user->accounts()->where('is_active', true)->get();
         $goals = $user->savingsGoals()->orderBy('deadline', 'asc')->limit(4)->get();
-        $autoBudget = $this->autoBudgetService->calculate($user, 30);
+        $autoBudget = $this->autoBudgetService->calculate($user, 30, null, is_string($todayParam) ? $todayParam : null);
 
         return response()->json([
             'monthly_summary' => [
@@ -105,6 +118,20 @@ class DashboardController extends Controller
                 'savings_rate_pct' => $monthlyIncome > 0
                     ? round((($monthlyIncome - $monthlyExpense) / $monthlyIncome) * 100, 1)
                     : 0.0,
+            ],
+            'liability_windows' => [
+                'days_7' => [
+                    'total' => round((float) $window7->sum('remaining_amount'), 2),
+                    'count' => $window7->count(),
+                ],
+                'days_14' => [
+                    'total' => round((float) $window14->sum('remaining_amount'), 2),
+                    'count' => $window14->count(),
+                ],
+                'days_30' => [
+                    'total' => round((float) $window30->sum('remaining_amount'), 2),
+                    'count' => $window30->count(),
+                ],
             ],
             'auto_budget' => $autoBudget,
             'trend' => $trend,
