@@ -102,14 +102,22 @@ class LiabilityController extends Controller
             'priority' => ['sometimes', 'in:critical,high,medium,low'],
             'is_recurring' => ['sometimes', 'boolean'],
             'recurrence_interval' => ['sometimes', 'in:none,monthly,yearly'],
+            'recurrence_total' => ['nullable', 'integer', 'min:1', 'max:360'],
+            'recurrence_current' => ['sometimes', 'integer', 'min:1', 'max:360'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
+
+        if (array_key_exists('is_recurring', $validated) && ! $validated['is_recurring']) {
+            $validated['recurrence_interval'] = 'none';
+            $validated['recurrence_total'] = null;
+            $validated['recurrence_current'] = 1;
+        }
 
         $liability->fill($validated);
         $liability->syncStatus();
         $liability->save();
 
-        return response()->json(['data' => $liability]);
+        return response()->json(['data' => $liability->fresh()]);
     }
 
     public function pay(Request $request, int $id): JsonResponse

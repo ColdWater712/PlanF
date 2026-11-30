@@ -94,6 +94,13 @@ class PlanFApiTest extends TestCase
             'recurrence_total' => 2,
         ])->assertCreated()->json('data');
 
+        // Update liability settings via PUT
+        $this->withHeaders($headers)->putJson("/api/liabilities/{$lib['id']}", [
+            'name' => 'Sewa Kos Updated',
+            'recurrence_total' => 2,
+            'recurrence_current' => 1,
+        ])->assertOk()->assertJsonPath('data.name', 'Sewa Kos Updated');
+
         // Pay period 1 in full -> should mark paid, deduct account balance, and schedule period 2/2
         $pay = $this->withHeaders($headers)->postJson("/api/liabilities/{$lib['id']}/pay", [
             'amount' => 1500000,

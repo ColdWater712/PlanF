@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CheckCircle2,
   CreditCard,
+  Pencil,
   Plus,
   Repeat,
   Trash2,
@@ -37,8 +38,9 @@ export default function LiabilitiesPage() {
   const [statusFilter, setStatusFilter] = useState<string>("active");
   const [loading, setLoading] = useState(true);
 
-  // Add modal
+  // Add / Edit modal
   const [showAdd, setShowAdd] = useState(false);
+  const [editingItem, setEditingItem] = useState<Liability | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<Liability["category"]>("bill");
   const [totalAmount, setTotalAmount] = useState("");
@@ -47,8 +49,10 @@ export default function LiabilitiesPage() {
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurrenceInterval, setRecurrenceInterval] = useState<"none" | "monthly" | "yearly">("monthly");
   const [recurrenceTotal, setRecurrenceTotal] = useState("");
+  const [recurrenceCurrent, setRecurrenceCurrent] = useState("1");
   const [notes, setNotes] = useState("");
   const [formErr, setFormErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   // Pay modal
   const [payTarget, setPayTarget] = useState<Liability | null>(null);
@@ -86,32 +90,80 @@ export default function LiabilitiesPage() {
     loadData();
   }, [loadData]);
 
-  const handleAdd = async (e: React.FormEvent) => {
+  const openAddModal = () => {
+    setEditingItem(null);
+    setName("");
+    setCategory("bill");
+    setTotalAmount("");
+    setDueDate(new Date().toISOString().slice(0, 10));
+    setPriority("high");
+    setIsRecurring(false);
+    setRecurrenceInterval("monthly");
+    setRecurrenceTotal("");
+    setRecurrenceCurrent("1");
+    setNotes("");
+    setFormErr(null);
+    setShowAdd(true);
+  };
+
+  const openEditModal = (item: Liability) => {
+    setEditingItem(item);
+    setName(item.name);
+    setCategory(item.category);
+    setTotalAmount(String(item.total_amount));
+    setDueDate(item.due_date);
+    setPriority(item.priority);
+    setIsRecurring(item.is_recurring);
+    setRecurrenceInterval(
+      item.recurrence_interval === "yearly" ? "yearly" : "monthly"
+    );
+    setRecurrenceTotal(item.recurrence_total ? String(item.recurrence_total) : "");
+    setRecurrenceCurrent(String(item.recurrence_current ?? 1));
+    setNotes(item.notes ?? "");
+    setFormErr(null);
+    setShowAdd(true);
+  };
+
+  const handleSaveLiability = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErr(null);
+    setSaving(true);
     try {
-      await apiFetch("/liabilities", {
-        method: "POST",
-        body: JSON.stringify({
-          name,
-          category,
-          total_amount: Number(totalAmount),
-          due_date: dueDate,
-          priority,
-          is_recurring: isRecurring,
-          recurrence_interval: isRecurring ? recurrenceInterval : "none",
-          recurrence_total: isRecurring && recurrenceTotal ? Number(recurrenceTotal) : null,
-          notes: notes || null,
-        }),
-      });
-      setName("");
-      setTotalAmount("");
-      setRecurrenceTotal("");
-      setNotes("");
+      const payload = {
+        name,
+        category,
+        total_amount: Number(totalAmount),
+        due_date: dueDate,
+        priority,
+        is_recurring: isRecurring,
+        recurrence_interval: isRecurring ? recurrenceInterval : "none",
+        recurrence_total:
+          isRecurring && recurrenceTotal ? Number(recurrenceTotal) : null,
+        ...(editingItem
+          ? { recurrence_current: isRecurring ? Math.max(1, Number(recurrenceCurrent || 1)) : 1 }
+          : {}),
+        notes: notes || null,
+      };
+
+      if (editingItem) {
+        await apiFetch(`/liabilities/${editingItem.id}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await apiFetch("/liabilities", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+      }
+
       setShowAdd(false);
+      setEditingItem(null);
       await loadData();
     } catch (err) {
       setFormErr(err instanceof ApiError ? err.message : "Gagal menyimpan kewajiban.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -153,7 +205,7 @@ export default function LiabilitiesPage() {
       action={
         <button
           type="button"
-          onClick={() => setShowAdd(true)}
+          onClick={openAddModal}
           className="pf-btn-primary h-10 px-3.5 sm:px-4 rounded-full text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
@@ -324,15 +376,25 @@ export default function LiabilitiesPage() {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex items-center justify-between pt-3 border-t border-border-subtle">
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(item.id)}
-                      className="text-xs text-ink-muted hover:text-negative inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Hapus</span>
-                    </button>
+                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-border-subtle">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(item)}
+                        className="text-xs font-medium text-ink-secondary hover:text-ink inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item.id)}
+                        className="text-xs text-ink-muted hover:text-negative inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Hapus</span>
+                      </button>
+                    </div>
 
                     {item.status !== "paid" && (
                       <button
@@ -352,15 +414,20 @@ export default function LiabilitiesPage() {
         )}
       </div>
 
-      {/* Add Liability Modal */}
+      {/* Add / Edit Liability Modal */}
       {showAdd && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50">
           <div className="pf-card w-full sm:max-w-md rounded-b-none sm:rounded-2xl p-5 sm:p-6 pb-safe space-y-5 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold">Tambah Kewajiban Baru</h2>
+              <h2 className="font-display text-lg font-bold">
+                {editingItem ? "Edit Kewajiban" : "Tambah Kewajiban Baru"}
+              </h2>
               <button
                 type="button"
-                onClick={() => setShowAdd(false)}
+                onClick={() => {
+                  setShowAdd(false);
+                  setEditingItem(null);
+                }}
                 className="h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-surface-subtle cursor-pointer"
               >
                 <X className="h-4 w-4" />
@@ -373,7 +440,7 @@ export default function LiabilitiesPage() {
               </div>
             )}
 
-            <form onSubmit={handleAdd} className="space-y-3.5">
+            <form onSubmit={handleSaveLiability} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-medium text-ink-secondary mb-1">
                   Nama Kewajiban / Tagihan
@@ -533,6 +600,30 @@ export default function LiabilitiesPage() {
                         </button>
                       ))}
                     </div>
+                    {editingItem && recurrenceTotal && (
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <label
+                          htmlFor="recurrence-current"
+                          className="text-xs font-medium text-ink-secondary"
+                        >
+                          Saat ini periode ke-
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            id="recurrence-current"
+                            type="number"
+                            min={1}
+                            max={Number(recurrenceTotal) || 360}
+                            value={recurrenceCurrent}
+                            onChange={(e) => setRecurrenceCurrent(e.target.value)}
+                            className="pf-input h-9 w-20 px-2.5 text-xs text-center tabular-nums"
+                          />
+                          <span className="text-xs text-ink-muted tabular-nums">
+                            / {recurrenceTotal}
+                          </span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -552,9 +643,14 @@ export default function LiabilitiesPage() {
 
               <button
                 type="submit"
-                className="w-full pf-btn-primary h-11 rounded-full text-sm cursor-pointer"
+                disabled={saving}
+                className="w-full pf-btn-primary h-11 rounded-full text-sm cursor-pointer disabled:opacity-60"
               >
-                Simpan Kewajiban
+                {saving
+                  ? "Menyimpan..."
+                  : editingItem
+                  ? "Simpan Perubahan"
+                  : "Simpan Kewajiban"}
               </button>
             </form>
           </div>
